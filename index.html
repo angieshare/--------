@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>錢錢小管家 · 個人記帳</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── 登入畫面 ── -->
+  <div id="login-screen" class="screen active">
+    <div class="login-bg">
+      <div class="login-orb orb1"></div>
+      <div class="login-orb orb2"></div>
+      <div class="login-orb orb3"></div>
+    </div>
+    <div class="login-card">
+      <div class="login-logo">
+        <span class="logo-symbol">¥</span>
+      </div>
+      <h1 class="login-title">錢錢小管家</h1>
+      <p class="login-sub">連結 Google 試算表，優雅記錄你的每一筆收支</p>
+      <button id="btn-login" class="btn-google" onclick="handleLogin()">
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
+        使用 Google 帳號登入
+      </button>
+      <p class="login-note">僅存取您授權的 Google 試算表，資料不會上傳至任何第三方伺服器</p>
+    </div>
+  </div>
+
+  <!-- ── 主應用畫面 ── -->
+  <div id="app-screen" class="screen">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="logo-symbol small">¥</span>
+        <span class="sidebar-brand">錢錢小管家</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-tab="overview" onclick="switchTab('overview')">
+          <span class="nav-icon">◈</span>
+          <span>本月總覽</span>
+        </button>
+        <button class="nav-item" data-tab="add" onclick="switchTab('add')">
+          <span class="nav-icon">＋</span>
+          <span>新增記帳</span>
+        </button>
+        <button class="nav-item" data-tab="category" onclick="switchTab('category')">
+          <span class="nav-icon">◎</span>
+          <span>分類統計</span>
+        </button>
+        <button class="nav-item" data-tab="monthly" onclick="switchTab('monthly')">
+          <span class="nav-icon">◷</span>
+          <span>月度報表</span>
+        </button>
+        <button class="nav-item" data-tab="records" onclick="switchTab('records')">
+          <span class="nav-icon">≡</span>
+          <span>交易紀錄</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <img id="user-avatar" src="" alt="" class="user-avatar" />
+          <span id="user-name" class="user-name"></span>
+        </div>
+        <button class="btn-logout" onclick="handleLogout()">登出</button>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main-content">
+
+      <!-- 載入中 -->
+      <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <span>同步試算表資料中…</span>
+      </div>
+
+      <!-- Tab: 本月總覽 -->
+      <section id="tab-overview" class="tab-content active">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">本月總覽</h2>
+            <p class="page-subtitle" id="overview-month-label"></p>
+          </div>
+          <div class="header-actions">
+            <select id="overview-month-select" class="month-select" onchange="renderOverview()"></select>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card income">
+            <div class="stat-label">本月收入</div>
+            <div class="stat-value" id="stat-income">$0</div>
+            <div class="stat-count" id="stat-income-count">0 筆</div>
+          </div>
+          <div class="stat-card expense">
+            <div class="stat-label">本月支出</div>
+            <div class="stat-value" id="stat-expense">$0</div>
+            <div class="stat-count" id="stat-expense-count">0 筆</div>
+          </div>
+          <div class="stat-card balance">
+            <div class="stat-label">本月結餘</div>
+            <div class="stat-value" id="stat-balance">$0</div>
+            <div class="stat-count" id="stat-balance-label">收入 - 支出</div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="chart-card">
+            <h3 class="chart-title">支出分類</h3>
+            <div class="chart-container">
+              <canvas id="chart-overview-pie"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3 class="chart-title">近期收支走勢（近 6 個月）</h3>
+            <div class="chart-container">
+              <canvas id="chart-overview-bar"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: 新增記帳 -->
+      <section id="tab-add" class="tab-content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">新增記帳</h2>
+            <p class="page-subtitle">記錄一筆新的收入或支出</p>
+          </div>
+        </div>
+
+        <div class="form-card">
+          <div class="form-grid">
+            <!-- 日期 -->
+            <div class="form-group">
+              <label class="form-label">日期</label>
+              <input type="date" id="f-date" class="form-input" />
+            </div>
+
+            <!-- 類型 -->
+            <div class="form-group">
+              <label class="form-label">類型</label>
+              <div class="type-toggle">
+                <button class="type-btn active" data-type="支出" onclick="selectType('支出')">支出</button>
+                <button class="type-btn" data-type="收入" onclick="selectType('收入')">收入</button>
+              </div>
+            </div>
+
+            <!-- 分類 -->
+            <div class="form-group">
+              <label class="form-label">分類</label>
+              <select id="f-category" class="form-input form-select"></select>
+            </div>
+
+            <!-- 金額 -->
+            <div class="form-group">
+              <label class="form-label">金額（元）</label>
+              <div class="input-with-prefix">
+                <span class="input-prefix">$</span>
+                <input type="number" id="f-amount" class="form-input with-prefix" placeholder="0" min="0" />
+              </div>
+            </div>
+
+            <!-- 付款方式 -->
+            <div class="form-group">
+              <label class="form-label">付款方式</label>
+              <select id="f-payment" class="form-input form-select"></select>
+            </div>
+
+            <!-- 描述 -->
+            <div class="form-group full-width">
+              <label class="form-label">描述</label>
+              <input type="text" id="f-description" class="form-input" placeholder="說明這筆帳的內容…" />
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn-secondary" onclick="resetForm()">清除</button>
+            <button class="btn-primary" onclick="submitRecord()">
+              <span id="submit-text">記錄這筆帳</span>
+            </button>
+          </div>
+
+          <div id="form-message" class="form-message hidden"></div>
+        </div>
+      </section>
+
+      <!-- Tab: 分類統計 -->
+      <section id="tab-category" class="tab-content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">分類統計</h2>
+            <p class="page-subtitle">了解你的支出集中在哪些類別</p>
+          </div>
+          <div class="header-actions">
+            <select id="category-month-select" class="month-select" onchange="renderCategory()"></select>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="chart-card wide">
+            <h3 class="chart-title">支出分類佔比</h3>
+            <div class="chart-container tall">
+              <canvas id="chart-category-pie"></canvas>
+            </div>
+          </div>
+          <div class="chart-card wide">
+            <h3 class="chart-title">各分類金額</h3>
+            <div class="chart-container tall">
+              <canvas id="chart-category-bar"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <h3 class="chart-title">分類明細</h3>
+          <table class="data-table" id="category-table">
+            <thead>
+              <tr>
+                <th>分類</th>
+                <th>筆數</th>
+                <th>金額</th>
+                <th>佔比</th>
+              </tr>
+            </thead>
+            <tbody id="category-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: 月度報表 -->
+      <section id="tab-monthly" class="tab-content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">月度報表</h2>
+            <p class="page-subtitle">檢視每個月的收支概況</p>
+          </div>
+        </div>
+
+        <div class="chart-card full-width">
+          <h3 class="chart-title">月度收支趨勢</h3>
+          <div class="chart-container">
+            <canvas id="chart-monthly-trend"></canvas>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <h3 class="chart-title">月度彙總</h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>月份</th>
+                <th>收入</th>
+                <th>支出</th>
+                <th>結餘</th>
+              </tr>
+            </thead>
+            <tbody id="monthly-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab: 交易紀錄 -->
+      <section id="tab-records" class="tab-content">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">交易紀錄</h2>
+            <p class="page-subtitle">所有帳務明細</p>
+          </div>
+          <div class="header-actions">
+            <select id="records-month-select" class="month-select" onchange="renderRecords()"></select>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-filters">
+            <input type="text" id="records-search" class="form-input search-input" placeholder="搜尋描述…" oninput="renderRecords()" />
+            <select id="records-type-filter" class="form-input form-select filter-select" onchange="renderRecords()">
+              <option value="">全部類型</option>
+              <option value="收入">收入</option>
+              <option value="支出">支出</option>
+            </select>
+            <select id="records-category-filter" class="form-input form-select filter-select" onchange="renderRecords()">
+              <option value="">全部分類</option>
+            </select>
+          </div>
+          <table class="data-table records-table">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>類型</th>
+                <th>分類</th>
+                <th>描述</th>
+                <th>付款方式</th>
+                <th>金額</th>
+              </tr>
+            </thead>
+            <tbody id="records-table-body"></tbody>
+          </table>
+          <div id="records-empty" class="empty-state hidden">
+            <p>這個月還沒有記帳紀錄</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
